@@ -186,8 +186,25 @@ textarea{resize:none;line-height:1.6}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
 
+.backup-row{display:flex;gap:8px;flex-wrap:wrap}
+.backup-hint{font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:8px}
+
 @media(max-width:768px){
-  .sidebar{display:none}
+  /* sidebar turns into a top bar instead of disappearing */
+  .app{flex-direction:column;height:100dvh}
+  .sidebar{width:100%;min-width:0;border-right:none;border-bottom:1px solid var(--border);flex-direction:row;flex-wrap:wrap;align-items:center;flex-shrink:0}
+  .sidebar-header{display:flex;align-items:center;gap:10px;border-bottom:none;padding:10px 12px;flex:1}
+  .app-wordmark{margin-bottom:0;font-size:20px}
+  .btn-new-person{width:auto;padding:8px 12px;white-space:nowrap}
+  .api-row{display:none}
+  .sidebar-footer{border-top:none;padding:10px 12px;display:flex;align-items:center;gap:8px}
+  .api-row{margin-bottom:0;padding:0}
+  .btn-settings{width:auto;padding:8px 10px}
+  .sidebar-list{order:3;flex:0 0 100%;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0 8px 8px;gap:6px}
+  .sidebar-list:empty{display:none}
+  .person-item{flex:none;padding:7px 11px;border-color:var(--border)}
+  .person-meta{display:none}
+  .modal{max-width:calc(100vw - 24px)}
   .ai-panel{width:100%}
   .timeline-inner{padding:0 16px}
 }

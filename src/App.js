@@ -1,12 +1,49 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { getPeople, savePerson, getSetting, setSetting } from './utils/db';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { getPeople, savePerson, getSetting, setSetting, exportAll, importAll } from './utils/db';
 import { v4 as uuid } from 'uuid';
 import PersonView from './components/PersonView';
 import './App.css';
 
-function SettingsModal({ apiKey, onSave, onClose }) {
+function SettingsModal({ apiKey, onSave, onClose, onImported }) {
   const [key, setKey] = useState(apiKey || '');
   const [saved, setSaved] = useState(false);
+  const [backupMsg, setBackupMsg] = useState('');
+  const fileRef = useRef(null);
+
+  const handleExport = async () => {
+    try {
+      const data = await exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `memoir-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupMsg(`Exported ${data.people.length} people, ${data.cards.length} entries.`);
+    } catch (e) {
+      setBackupMsg(`Export failed: ${e.message}`);
+    }
+  };
+
+  const handleImport = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const r = await importAll(data);
+      setBackupMsg(`Imported ${r.people} people, ${r.cards} entries.`);
+      onImported();
+    } catch (err) {
+      setBackupMsg(`Import failed: ${err.message}`);
+    }
+  };
+
   const handleSave = async () => {
     await onSave(key.trim());
     setSaved(true);
@@ -24,6 +61,17 @@ function SettingsModal({ apiKey, onSave, onClose }) {
         </div>
         <div className="privacy-note">
           🔒 All entries stored in IndexedDB (local browser storage). The AI feature calls Anthropic directly from your browser — no server in between.
+        </div>
+        <div className="form-group" style={{ marginBottom: 14 }}>
+          <label className="form-label">Backup</label>
+          <div className="backup-row">
+            <button className="btn-secondary" onClick={handleExport}>⬇ Export backup</button>
+            <button className="btn-secondary" onClick={() => fileRef.current.click()}>⬆ Import backup</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={handleImport} />
+          </div>
+          <div className="backup-hint">
+            {backupMsg || 'Data only lives in this browser. Export now and then so clearing browser data or switching devices doesn\'t wipe it. Import merges — nothing gets deleted.'}
+          </div>
         </div>
         <div className="modal-actions">
           <button className="btn-secondary" onClick={onClose}>Cancel</button>
@@ -191,7 +239,7 @@ export default function App() {
         <Welcome apiKey={apiKey} onOpenSettings={() => setShowSettings(true)} />
       )}
 
-      {showSettings && <SettingsModal apiKey={apiKey} onSave={handleSaveApiKey} onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal apiKey={apiKey} onSave={handleSaveApiKey} onClose={() => setShowSettings(false)} onImported={refresh} />}
       {showNew && <NewPersonModal onSave={handleAddPerson} onClose={() => setShowNew(false)} />}
     </div>
   );

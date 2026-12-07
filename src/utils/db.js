@@ -76,3 +76,39 @@ export const getSetting = async (key) => {
 };
 export const setSetting = (key, value) =>
   tx('settings', 'readwrite', s => s.put({ key, value }));
+
+// ── Backup: export everything (people + cards) to one JSON object ──
+export async function exportAll() {
+  const d = await openDB();
+  const getAll = (store) => new Promise((resolve, reject) => {
+    const req = d.transaction(store, 'readonly').objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const [people, cards] = await Promise.all([getAll('people'), getAll('cards')]);
+  return { app: 'memoir', version: 1, exportedAt: Date.now(), people, cards };
+}
+
+// ── Restore: merge a backup into the local DB (same id = overwrite) ──
+export async function importAll(data) {
+  if (!data || data.app !== 'memoir' || !Array.isArray(data.people) || !Array.isArray(data.cards)) {
+    throw new Error('This file is not a Memoir backup.');
+  }
+  const d = await openDB();
+  await new Promise((resolve, reject) => {
+    const t = d.transaction(['people', 'cards'], 'readwrite');
+    const ps = t.objectStore('people');
+    const cs = t.objectStore('cards');
+    data.people.forEach(p => p && p.id && ps.put(p));
+    data.cards.forEach(c => c && c.id && c.personId && cs.put(c));
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+  });
+  // recount entries per person so sidebar numbers stay right
+  const people = await getPeople();
+  for (const p of people) {
+    const cards = await getCards(p.id);
+    if (p.cardCount !== cards.length) await savePerson({ ...p, cardCount: cards.length });
+  }
+  return { people: data.people.length, cards: data.cards.length };
+}
